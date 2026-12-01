@@ -3,11 +3,11 @@
 # animazione di avvio, Horizon Launcher (barra a pillola, Start, sfondo), nome nel build.prop.
 # Modifica l'ext4 con debugfs (niente mount): ogni file nuovo riceve modo, proprietario ed etichetta
 # SELinux u:object_r:system_file:s0 come quelli originali.
-#   docker run --rm --platform linux/amd64 -v "$PWD":/src horizon-tablet-tools bash /src/tablet/build-image.sh
+#   ./build.sh image
 set -euo pipefail
 VERSION=0.2.1
 SRC=/src
-W=$SRC/tablet/work
+W=$SRC/work
 BASE_GZ=$(ls "$W"/download/lineage-21.0-*-arm64_bgN-signed.img.gz | tail -1)
 OUT=$W/out
 IMG=$W/horizon.img
@@ -86,20 +86,20 @@ mkd() {
 }
 
 # --- animazione di avvio (bootanimation-dark.zip è un collegamento a questa) ---
-python3 "$SRC/tablet/build-bootanim.py" "$W/bootanimation.zip"
+python3 "$SRC/build-bootanim.py" "$W/bootanimation.zip"
 put "$W/bootanimation.zip" /system/product/media/bootanimation.zip 644
 log "animazione di avvio Horizon"
 
 # --- Horizon Launcher ---
-[[ -f $W/launcher/HorizonLauncher.apk && -f $W/kinect/HorizonKinect.apk ]] || bash "$SRC/tablet/build-apps.sh"
+[[ -f $W/launcher/HorizonLauncher.apk && -f $W/kinect/HorizonKinect.apk ]] || bash "$SRC/build-apps.sh"
 mkd /system/product/app/HorizonLauncher
 put "$W/launcher/HorizonLauncher.apk" /system/product/app/HorizonLauncher/HorizonLauncher.apk 644
 mkd /system/product/app/HorizonKinect
 put "$W/kinect/HorizonKinect.apk" /system/product/app/HorizonKinect/HorizonKinect.apk 644
-[[ -f $W/setup/HorizonSetup.apk ]] || bash "$SRC/tablet/build-apps.sh"
+[[ -f $W/setup/HorizonSetup.apk ]] || bash "$SRC/build-apps.sh"
 mkd /system/product/priv-app/HorizonSetup
 put "$W/setup/HorizonSetup.apk" /system/product/priv-app/HorizonSetup/HorizonSetup.apk 644
-put "$SRC/tablet/setup/privapp-permissions-org.horizon.setup.xml" \
+put "$SRC/setup/privapp-permissions-org.horizon.setup.xml" \
     /system/product/etc/permissions/privapp-permissions-org.horizon.setup.xml 644
 log "Horizon Launcher, Horizon Kinect e Horizon Setup"
 
