@@ -1,0 +1,13 @@
+# Horizon OS Tablet: sfondo, colori e barra (letti da Lomiri e dalle Impostazioni)
+[org.gnome.desktop.background]
+picture-uri='file:///usr/share/backgrounds/horizon/wallpaper.jpg'
+
+[com.lomiri.Shell]
+background-picture-uri='file:///usr/share/backgrounds/horizon/wallpaper.jpg'
+
+[com.lomiri.Shell.Greeter]
+background-picture-uri='file:///usr/share/backgrounds/horizon/wallpaper.jpg'
+
+[com.lomiri.Shell.Launcher]
+logo-picture-uri='file:///usr/share/horizon/logo.svg'
+home-button-background-color='#cc4df0'
