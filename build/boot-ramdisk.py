@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 """Aggiunge i file di port/ramdisk-overlay all'initramfs di un boot.img Android (intestazione v0/v1).
 
-  boot-ramdisk.py ORIGINALE.img EXTRA.cpio.gz NUOVO.img
+  boot-ramdisk.py ORIGINALE.img EXTRA.cpio.gz NUOVO.img [RIGA_DI_COMANDO]
 
 EXTRA è un secondo archivio cpio (newc, gzip) accodato alla ramdisk: il kernel estrae gli archivi
 uno dopo l'altro e un file già presente viene sostituito (così ORDER di local-premount prende il
 posto di quello di Halium). Kernel, second e recovery_dtbo restano identici; cambiano solo la
-dimensione della ramdisk, l'offset di recovery_dtbo e l'id (SHA-1, come mkbootimg)."""
+dimensione della ramdisk, l'offset di recovery_dtbo e l'id (SHA-1, come mkbootimg). Con RIGA_DI_COMANDO
+cambia anche la riga di comando del kernel (quella di port/deviceinfo), senza ricompilare il kernel."""
 import hashlib
 import struct
 import sys
 
-src, extra, dst = sys.argv[1:]
+src, extra, dst = sys.argv[1:4]
+cmdline = sys.argv[4].encode() if len(sys.argv) > 4 else None
 b = bytearray(open(src, "rb").read())
 if b[:8] != b"ANDROID!":
     sys.exit("non è un boot.img Android")
@@ -37,6 +39,11 @@ pad = (-len(ramdisk)) % 4
 ramdisk = ramdisk + b"\0" * pad + add
 
 hdr = bytearray(b[:page])
+if cmdline is not None:
+    if len(cmdline) > 511:
+        sys.exit("riga di comando troppo lunga (massimo 511 byte)")
+    hdr[64:576] = cmdline.ljust(512, b"\0")
+    hdr[608:1632] = b"\0" * 1024  # extra_cmdline
 struct.pack_into("<I", hdr, 16, len(ramdisk))
 if hver == 1:
     dtbo_off = page + pages(ksize) + pages(len(ramdisk)) + pages(ssize)

@@ -1,7 +1,7 @@
 # Horizon OS Tablet — Lenovo Tab M10 FHD Plus (TB-X606X/F), per halium-generic-adaptation-build-tools di UBports.
 # Partenza: il porting UBports lenovo-x606 (Apache-2.0), portato a Ubuntu Touch 24.04-1.x e Halium 9.
-# Il sistema è il file /userdata/ubuntu.img (niente systempart=): nessun limite della partizione system
-# di Android e aggiornamenti atomici (ubuntu.img.new rinominato all'avvio).
+# Il sistema sta nella partizione system di Android (systempart=): TWRP lo scrive con un solo dd, senza
+# dover creare e montare un file da 4 GB nei dati.
 deviceinfo_name="Lenovo Tab M10 FHD Plus"
 deviceinfo_manufacturer="Lenovo"
 deviceinfo_codename="X606"
@@ -11,7 +11,7 @@ deviceinfo_ubuntu_touch_release="24.04-1.x"
 deviceinfo_kernel_source="https://gitlab.com/ubports/porting/community-ports/android9/lenovo-tab-m10-fhd-plus/kernel-lenovo-x606.git"
 deviceinfo_kernel_source_branch="halium-9.0"
 deviceinfo_kernel_defconfig="achilles6_row_call_defconfig horizon.config"
-deviceinfo_kernel_cmdline="bootopt=64S3,32N2,64N2 buildvariant=userdebug apparmor=1 security=apparmor audit=0 selinux=0 systemd.unified_cgroup_hierarchy=0"
+deviceinfo_kernel_cmdline="bootopt=64S3,32N2,64N2 buildvariant=userdebug apparmor=1 security=apparmor audit=0 selinux=0 systemd.unified_cgroup_hierarchy=0 systempart=/dev/disk/by-partlabel/system"
 deviceinfo_kernel_clang_compile="true"
 deviceinfo_kernel_image_name="Image.gz-dtb"
 deviceinfo_generate_bootimg="true"
