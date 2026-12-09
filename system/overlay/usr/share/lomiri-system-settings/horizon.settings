@@ -1,0 +1,10 @@
+{
+    "icon": "/usr/share/horizon/logo.svg",
+    "name": "Horizon",
+    "category": "uncategorized-top",
+    "priority": 0,
+    "keywords": ["horizon", "account", "aggiornamenti", "versione", "kinect"],
+    "has-dynamic-keywords": false,
+    "has-dynamic-visibility": false,
+    "page-component": "PageComponent.qml"
+}
