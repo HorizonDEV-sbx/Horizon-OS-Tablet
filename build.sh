@@ -1,18 +1,41 @@
 #!/bin/bash
-# Horizon OS Tablet — build dal Mac o da Linux (serve Docker):
-#   ./build.sh apps     app Android: Horizon Launcher, Horizon Setup, Horizon Kinect (submodule kinect/)
-#   ./build.sh image    immagine di sistema (prima scarica la GSI di base in work/download/, vedi README)
-# Chiave di firma delle app: keys/ di questa repo, oppure ../keys quando è dentro Horizon-OS
-# (tablet/), oppure la cartella indicata da HORIZON_KEYS.
+# Horizon OS Tablet (Linux: Ubuntu Touch 24.04 + Halium 9) — build dal Mac Apple Silicon o da Linux arm64 (serve Docker):
+#   ./build.sh kernel   kernel Lenovo (Android 9) + boot.img con l'initramfs Halium
+#   ./build.sh boot     solo boot.img: initramfs Halium + file Horizon (senza ricompilare il kernel)
+#   ./build.sh system   sistema: Ubuntu Touch 24.04 con Horizon (ubuntu.img)
+#   ./build.sh vendor   driver Lenovo Android 9 dal firmware in work/download/ (vendor.img, dtbo.img)
+#   ./build.sh zip      zip da installare con TWRP + impronte
+#   ./build.sh update   aggiornamento firmato (serve keys/horizon-update.key)
+#   ./build.sh all      tutto, nell'ordine
+#   ./build.sh shell    terminale nel container di build
+# I file grandi stanno nel volume Docker horizon-tablet-work (il disco del Mac non distingue
+# maiuscole e minuscole e i sorgenti del kernel sì); i risultati vanno in work/out/.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 KEYS=${HORIZON_KEYS:-$HERE/keys}
-[[ -f $KEYS/horizon-tablet.jks || ! -d $HERE/../keys ]] || KEYS=$HERE/../keys
-mkdir -p "$KEYS"
-[[ -f $HERE/kinect/AndroidManifest.xml ]] || git -C "$HERE" submodule update --init
-docker image inspect horizon-tablet-tools >/dev/null 2>&1 || docker build --platform linux/amd64 -t horizon-tablet-tools "$HERE"
+[[ -f $KEYS/horizon-update.key || ! -d $HERE/../keys ]] || KEYS=$HERE/../keys
+mkdir -p "$KEYS" "$HERE/work/out" "$HERE/work/download"
+[[ -f $HERE/kinect/README.md ]] || git -C "$HERE" submodule update --init
+IMAGE=horizon-tablet-linux
+SUM=$(shasum -a 256 "$HERE/Dockerfile" | cut -c1-12)
+if [[ $(docker image inspect -f '{{index .Config.Labels "horizon.dockerfile"}}' $IMAGE 2>/dev/null) != "$SUM" ]]; then
+  docker build --platform linux/arm64 --label horizon.dockerfile="$SUM" -t $IMAGE "$HERE"
+fi
+run() {
+  local tty=(); [[ -t 0 ]] && tty=(-it)
+  docker run --rm ${tty[@]+"${tty[@]}"} --privileged --platform linux/arm64 \
+    -v "$HERE":/src -v horizon-tablet-work:/work -v "$(cd "$KEYS" && pwd)":/keys:ro \
+    -e HORIZON_STEP="$1" $IMAGE bash -c "$2"
+}
+step() { run "$1" "bash /src/build/$1.sh"; }
 case ${1:-} in
-  apps)  exec docker run --rm --platform linux/amd64 -v "$HERE":/src -v "$(cd "$KEYS" && pwd)":/keys horizon-tablet-tools bash /src/build-apps.sh ;;
-  image) exec docker run --rm --privileged --platform linux/amd64 -v "$HERE":/src -v "$(cd "$KEYS" && pwd)":/keys horizon-tablet-tools bash /src/build-image.sh ;;
-  *) echo "uso: $0 apps|image"; exit 1 ;;
+  kernel) step 10-kernel ;;
+  system) step 20-system ;;
+  vendor) step 30-vendor ;;
+  zip)    step 40-zip ;;
+  boot)   step 15-boot ;;
+  update) step 50-update ;;
+  all)    step 10-kernel; step 30-vendor; step 20-system; step 40-zip ;;
+  shell)  run shell bash ;;
+  *) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
