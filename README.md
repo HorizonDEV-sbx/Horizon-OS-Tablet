@@ -1,8 +1,8 @@
 # Horizon OS Tablet — Lenovo Tab M10 FHD Plus (TB-X606X)
 
 Dalla versione 0.3.0 Horizon OS Tablet è **Linux**: [Ubuntu Touch](https://ubports.com) 24.04 (UBports)
-con l'interfaccia Lomiri e lo stile di Horizon OS. Non è più Android: le versioni Android (fino alla 0.2.x)
-restano nelle [release](https://github.com/HorizonDEV-sbx/Horizon-OS-Tablet/releases).
+con l'interfaccia Lomiri e lo stile di Horizon OS. Non è più Android: il codice della versione Android (fino alla 0.2.x)
+resta nella storia di git, fino al commit `e00e1eb`.
 
 Cosa c'è:
 
