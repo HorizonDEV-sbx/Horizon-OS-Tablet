@@ -1,0 +1,8 @@
+[Unit]
+Description=Horizon OS Tablet: controlla la firma dell'aggiornamento e lo prepara per il riavvio
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/horizon/horizon-update-apply
+Nice=10
+IOSchedulingClass=idle

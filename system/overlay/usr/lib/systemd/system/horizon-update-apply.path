@@ -1,0 +1,9 @@
+[Unit]
+Description=Horizon OS Tablet: richiesta di aggiornamento dall'app Aggiornamenti
+
+[Path]
+PathExists=/home/phablet/.local/share/horizon-update/request
+MakeDirectory=no
+
+[Install]
+WantedBy=multi-user.target

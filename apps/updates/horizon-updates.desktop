@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Aggiornamenti
+Comment=Aggiorna Horizon OS Tablet
+Exec=qmlscene /usr/share/horizon/apps/updates/Main.qml
+Icon=/usr/share/horizon/apps/updates/icon.svg
+Terminal=false
+Categories=System;
+X-Lomiri-Touch=true
+X-Lomiri-Single-Instance=true

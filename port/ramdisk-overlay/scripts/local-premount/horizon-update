@@ -1,0 +1,56 @@
+#!/bin/sh
+# Horizon OS Tablet: installa un aggiornamento già controllato (firma Ed25519 verificata dal servizio
+# horizon-update del sistema) prima che Halium monti il sistema. Il servizio lascia in
+# /userdata/horizon-update/: pending (versione), ubuntu.img.xz, facoltativo boot.img, e SHA256SUMS.
+# Qui si ricontrollano le impronte; il sistema nuovo si scrive in ubuntu.img.new e solo alla fine prende
+# il posto di ubuntu.img (rinomina atomica): se la corrente salta a metà resta il sistema di prima e
+# al riavvio successivo si ricomincia (al massimo 3 volte).
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in prereqs) prereqs; exit 0;; esac
+
+say() { echo "horizon-update: $*" > /dev/kmsg 2>/dev/null; }
+udevadm settle 2>/dev/null
+DATA=$(readlink -f /dev/disk/by-partlabel/userdata 2>/dev/null)
+[ -b "$DATA" ] || exit 0
+mkdir -p /hzdata
+mount "$DATA" /hzdata 2>/dev/null || exit 0
+U=/hzdata/horizon-update
+if [ ! -f $U/pending ]; then umount /hzdata; exit 0; fi
+VER=$(cat $U/pending)
+TRIES=$(cat $U/tries 2>/dev/null || echo 0)
+if [ "$TRIES" -ge 3 ]; then
+	say "aggiornamento $VER non riuscito 3 volte: lo annullo"
+	mv $U/pending $U/failed; rm -f /hzdata/ubuntu.img.new; sync; umount /hzdata; exit 0
+fi
+echo $((TRIES + 1)) > $U/tries; sync
+say "installo Horizon OS Tablet $VER (tentativo $((TRIES + 1)))"
+if ! (cd $U && sha256sum -c SHA256SUMS) > /dev/kmsg 2>&1; then
+	say "impronte sbagliate: aggiornamento scartato"
+	mv $U/pending $U/failed; sync; umount /hzdata; exit 0
+fi
+ok=1
+boot=0
+if [ -f $U/ubuntu.img.xz ]; then
+	rm -f /hzdata/ubuntu.img.new
+	if xzcat $U/ubuntu.img.xz > /hzdata/ubuntu.img.new && sync; then
+		mv /hzdata/ubuntu.img.new /hzdata/ubuntu.img && sync && say "sistema nuovo al suo posto" || ok=0
+	else
+		ok=0; rm -f /hzdata/ubuntu.img.new
+	fi
+fi
+if [ $ok = 1 ] && [ -f $U/boot.img ]; then
+	B=$(readlink -f /dev/disk/by-partlabel/boot)
+	if [ -b "$B" ] && dd if=$U/boot.img of="$B" bs=1M 2>/dev/null; then boot=1; say "kernel nuovo scritto"; else ok=0; fi
+fi
+if [ $ok = 1 ]; then
+	mv $U/pending $U/installed; rm -f $U/tries $U/boot.img $U/ubuntu.img.xz
+	say "Horizon OS Tablet $VER installato"
+else
+	say "installazione non riuscita, riprovo al prossimo avvio"
+fi
+sync
+umount /hzdata
+# con un kernel nuovo si riavvia subito; il sistema nuovo invece si monta già in questo avvio
+[ $ok = 1 ] && [ $boot = 1 ] && { say "riavvio con il kernel nuovo"; reboot -f; }
+exit 0

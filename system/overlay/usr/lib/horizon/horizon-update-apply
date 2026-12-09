@@ -1,0 +1,118 @@
+#!/usr/bin/python3
+"""Horizon OS Tablet — prepara un aggiornamento firmato (servizio di sistema, gira come root).
+
+L'app Aggiornamenti (utente phablet) scarica horizon-os-tablet-update-VERSIONE.tar e scrive il suo percorso in
+~/.local/share/horizon-update/request; questo servizio (horizon-update-apply.path lo avvia) controlla:
+  1. la firma Ed25519 di SHA256SUMS con /usr/share/horizon/update-key.pub (la stessa chiave di Horizon OS per PC);
+  2. che la versione sia più nuova di quella installata e che si possa aggiornare da questa (min_version);
+  3. le impronte di ogni file.
+Solo allora copia il sistema nuovo in /userdata/horizon-update/ e scrive "pending": al riavvio l'initramfs
+(scripts/local-premount/horizon-update) lo mette al posto di /userdata/ubuntu.img. Lo stato per l'app va in
+~/.local/share/horizon-update/status.json. Un file non firmato o modificato non viene mai installato."""
+import hashlib
+import json
+import os
+import pwd
+import shutil
+import sys
+import tarfile
+
+from cryptography.hazmat.primitives.serialization import load_pem_public_key
+
+USER = "phablet"
+HOME = pwd.getpwnam(USER).pw_dir
+UDIR = os.path.join(HOME, ".local/share/horizon-update")
+REQ = os.path.join(UDIR, "request")
+STATUS = os.path.join(UDIR, "status.json")
+DEST = "/userdata/horizon-update"
+PUB = "/usr/share/horizon/update-key.pub"
+PAYLOAD = ("ubuntu.img.xz", "boot.img")
+
+
+def vtuple(v):
+    return tuple(int(x) for x in str(v).split(".") if x.isdigit())
+
+
+def status(state, **kw):
+    os.makedirs(UDIR, exist_ok=True)
+    tmp = STATUS + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(dict(state=state, **kw), f)
+    pw = pwd.getpwnam(USER)
+    os.chown(tmp, pw.pw_uid, pw.pw_gid)
+    os.replace(tmp, STATUS)
+
+
+def fail(msg):
+    status("error", message=msg)
+    print("horizon-update-apply:", msg, file=sys.stderr)
+    sys.exit(1)
+
+
+def main():
+    try:
+        path = open(REQ).read().strip()
+        os.remove(REQ)
+    except OSError:
+        return
+    real = os.path.realpath(path)
+    if not real.startswith(HOME + "/") or not os.path.isfile(real):
+        fail("file di aggiornamento non trovato")
+    status("checking", file=os.path.basename(real))
+    installed = open("/usr/share/horizon/version").read().strip()
+    with tarfile.open(real) as tar:
+        names = tar.getnames()
+        for need in ("manifest.json", "SHA256SUMS", "SHA256SUMS.sig"):
+            if need not in names:
+                fail(f"non è un aggiornamento di Horizon OS Tablet (manca {need})")
+        sums = tar.extractfile("SHA256SUMS").read()
+        sig = tar.extractfile("SHA256SUMS.sig").read()
+        try:
+            load_pem_public_key(open(PUB, "rb").read()).verify(sig, sums)
+        except Exception:  # noqa: BLE001 — qualunque errore = firma non valida
+            fail("firma non valida: il file non viene da Horizon o è stato modificato")
+        table = {}
+        for line in sums.decode().splitlines():
+            h, _, n = line.partition("  ")
+            table[n.strip()] = h
+        man_raw = tar.extractfile("manifest.json").read()
+        if hashlib.sha256(man_raw).hexdigest() != table.get("manifest.json"):
+            fail("manifest.json non corrisponde alla firma")
+        man = json.loads(man_raw)
+        ver = str(man.get("version", ""))
+        if man.get("edition") != "tablet":
+            fail("questo aggiornamento non è per Horizon OS Tablet")
+        if vtuple(ver) <= vtuple(installed):
+            fail(f"Horizon OS Tablet {installed} è già installato (il file è la versione {ver})")
+        if vtuple(installed) < vtuple(man.get("min_version", "0")):
+            fail(f"da {installed} serve prima la versione {man['min_version']}")
+        status("copying", version=ver)
+        shutil.rmtree(DEST, ignore_errors=True)
+        os.makedirs(DEST, mode=0o700)
+        out_sums = []
+        for n in PAYLOAD:
+            if n not in names:
+                continue
+            if n not in table:
+                fail(f"{n} non è nella firma")
+            h = hashlib.sha256()
+            with tar.extractfile(n) as src, open(os.path.join(DEST, n), "wb") as dst:
+                for chunk in iter(lambda: src.read(4 << 20), b""):
+                    h.update(chunk)
+                    dst.write(chunk)
+            if h.hexdigest() != table[n]:
+                shutil.rmtree(DEST, ignore_errors=True)
+                fail(f"{n} danneggiato: riscarica l'aggiornamento")
+            out_sums.append(f"{table[n]}  {n}")
+        if not out_sums:
+            fail("l'aggiornamento non contiene niente da installare")
+    with open(os.path.join(DEST, "SHA256SUMS"), "w") as f:
+        f.write("\n".join(out_sums) + "\n")
+    with open(os.path.join(DEST, "pending"), "w") as f:
+        f.write(ver + "\n")
+    os.sync()
+    status("ready", version=ver, notes=man.get("notes", ""))
+
+
+if __name__ == "__main__":
+    main()
