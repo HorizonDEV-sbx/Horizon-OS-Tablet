@@ -118,9 +118,10 @@ Docker `horizon-tablet-work`; i risultati vanno in `work/out/linux-VERSIONE/`. O
 sua impronta in `SHA256SUMS` del volume.
 
 **Firmware Lenovo Android 9 (per `vendor`).** Non è nel repository: metti in `work/download/` il pacchetto Lenovo
-**Android 9** del TB-X606X (zip o cartella per SP Flash Tool, con `*_Android_scatter.txt`, per esempio la build
-`S300175` ROW). LMSA scarica solo l'ultimo firmware (Android 10), quindi il pacchetto Android 9 va cercato a parte:
-usa una fonte di cui ti fidi. `./build.sh vendor` controlla che `vendor.img` sia davvero Android 9 e del TB-X606
+**Android 9** del TB-X606X (zip o cartella per SP Flash Tool, con `*_Android_scatter.txt`). Nei nomi Lenovo le build
+`S1xxxxx` sono Android 9 e le `S3xxxxx` Android 10: serve una `S1`, per esempio `TB-X606X_S100109_200412_BMP.zip`
+(la prima, quella che indica il port UBports). LMSA scarica solo l'ultimo firmware (Android 10), quindi il pacchetto
+Android 9 va cercato a parte; il port UBports rimanda all'archivio della comunità lolinet. `./build.sh vendor` controlla che `vendor.img` sia davvero Android 9 e del TB-X606
 e scrive le impronte in `work/out/linux-VERSIONE/firmware-android9.sha256`.
 
 **Aggiornamenti firmati.** `./build.sh update` firma con `keys/horizon-update.key` (la chiave di Horizon OS, esclusa
