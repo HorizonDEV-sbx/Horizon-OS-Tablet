@@ -1,0 +1,17 @@
+{
+  "note": "App consigliate per il tablet: tutte su Flathub per aarch64 (controllato il 2026-12-09 con flathub.org/api/v2/summary).",
+  "apps": [
+    {"id": "org.mozilla.firefox", "name": "Firefox", "summary": "Il browser libero di Mozilla", "category": "Internet", "color": "#ff7139"},
+    {"id": "org.telegram.desktop", "name": "Telegram", "summary": "Messaggi veloci e sincronizzati", "category": "Comunicazione", "color": "#2aa3e0"},
+    {"id": "org.videolan.VLC", "name": "VLC", "summary": "Guarda qualsiasi video", "category": "Musica e video", "color": "#ff8800"},
+    {"id": "de.haeckerfelix.Shortwave", "name": "Shortwave", "summary": "Radio da tutto il mondo", "category": "Musica e video", "color": "#3584e4"},
+    {"id": "org.gnome.Podcasts", "name": "Podcast", "summary": "Ascolta i tuoi podcast", "category": "Musica e video", "color": "#9141ac"},
+    {"id": "com.github.johnfactotum.Foliate", "name": "Foliate", "summary": "Leggi libri ePub", "category": "Lettura", "color": "#c64600"},
+    {"id": "org.gnome.Papers", "name": "Documenti", "summary": "Apri PDF e documenti", "category": "Lettura", "color": "#e01b24"},
+    {"id": "org.gnome.Loupe", "name": "Immagini", "summary": "Guarda le foto", "category": "Utilità", "color": "#2190a4"},
+    {"id": "org.gnome.Maps", "name": "Mappe", "summary": "Mappe e percorsi con OpenStreetMap", "category": "Utilità", "color": "#33d17a"},
+    {"id": "org.gnome.Weather", "name": "Meteo", "summary": "Il tempo dove sei", "category": "Utilità", "color": "#1c71d8"},
+    {"id": "org.gnome.TextEditor", "name": "Testo", "summary": "Scrivi appunti e testi", "category": "Produttività", "color": "#c061cb"},
+    {"id": "io.github.alainm23.planify", "name": "Planify", "summary": "Cose da fare e promemoria", "category": "Produttività", "color": "#cc4df0"}
+  ]
+}

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=App Store
+Comment=Installa app da Flathub e OpenStore
+Exec=qmlscene /usr/share/horizon/apps/appstore/Main.qml
+Icon=/usr/share/horizon/apps/appstore/icon.svg
+Terminal=false
+Categories=System;PackageManager;
+X-Lomiri-Touch=true
+X-Lomiri-Single-Instance=true
