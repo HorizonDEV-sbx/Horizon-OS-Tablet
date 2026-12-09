@@ -1,87 +1,104 @@
 #!/sbin/sh
 # Horizon OS Tablet @VERSION@ (Linux: Ubuntu Touch 24.04) — installazione da TWRP sul Lenovo TB-X606X.
-# Scrive boot, dtbo, vendor (Android 9 di Lenovo) e vbmeta senza verifica, poi formatta i dati e ci mette il
-# sistema Horizon (file /userdata/ubuntu.img). La partizione system di Android non viene usata.
+# Scrive boot, dtbo, vendor (Android 9 di Lenovo), vbmeta senza verifica e il sistema Horizon nella
+# partizione system (il kernel lo cerca lì: systempart= nella riga di comando), poi formatta i dati in ext4.
 # Non tocca bootloader (lk, preloader), modem, nvram, nvdata, persist, protect: lì ci sono IMEI e calibrazioni.
+# Usa solo "unzip -p" (c'è in ogni TWRP): le dimensioni dei file stanno in SIZES, le impronte in SHA256SUMS.
 OUTFD=$2
 ZIP=$3
 ui() { echo "ui_print $*" >&$OUTFD; echo "ui_print" >&$OUTFD; }
 progress() { echo "set_progress $1" >&$OUTFD; }
-fail() { ui "ERRORE: $*"; ui "Niente è stato cancellato oltre ai passi già completati sopra."; exit 1; }
+WROTE=0
+fail() {
+  ui "ERRORE: $*"
+  if [ $WROTE = 0 ]; then ui "Il tablet non è stato toccato."; else ui "Installazione a metà: rifai lo zip prima di riavviare."; fi
+  exit 1
+}
 
 ui "--------------------------------------------"
 ui " Horizon OS Tablet @VERSION@ (Linux)"
 ui " Ubuntu Touch 24.04 + Halium 9"
 ui "--------------------------------------------"
 
-# 1) è il tablet giusto?
-DEV=$(getprop ro.product.device)
-case "$DEV$(getprop ro.product.model)$(getprop ro.build.product)" in
+# 1) è il tablet giusto? (i TWRP non ufficiali mettono il nome in proprietà diverse)
+ID=""
+for p in ro.product.device ro.product.model ro.build.product ro.product.name ro.product.vendor.device ro.product.system.device ro.boot.hardware; do
+  ID="$ID $(getprop $p 2>/dev/null)"
+done
+case "$ID" in
   *X606*|*x606*|*achilles6*) ;;
-  *) fail "questo zip è solo per il Lenovo TB-X606X (trovato: '$DEV')";;
+  *) fail "questo zip è solo per il Lenovo TB-X606X/F (proprietà:$ID)";;
 esac
 
 # 2) partizioni
 BN=""
-for d in /dev/block/by-name /dev/block/platform/bootdevice/by-name /dev/block/platform/*/by-name; do
+for d in /dev/block/by-name /dev/block/platform/bootdevice/by-name /dev/block/platform/*/by-name /dev/block/platform/*/*/by-name; do
   [ -e "$d/boot" ] && { BN=$d; break; }
 done
 [ -n "$BN" ] || fail "non trovo le partizioni (by-name)"
-for p in boot vendor vbmeta userdata; do
+for p in boot vendor vbmeta system userdata; do
   [ -e "$BN/$p" ] || fail "manca la partizione $p"
 done
-size() { blockdev --getsize64 "$(readlink -f "$BN/$1")" 2>/dev/null || cat /sys/class/block/$(basename "$(readlink -f "$BN/$1")")/size | awk '{print $1*512}'; }
-need() {  # partizione file
-  local s z
-  s=$(size "$1"); z=$(unzip -l "$ZIP" "$2" | awk 'NR==4{print $1}')
-  [ -n "$z" ] || fail "nello zip manca $2"
-  [ "$z" -le "$s" ] || fail "$2 ($z byte) non entra nella partizione $1 ($s byte)"
+size() {
+  local dev s
+  dev=$(readlink -f "$BN/$1")
+  s=$(blockdev --getsize64 "$dev" 2>/dev/null)
+  [ -n "$s" ] || s=$(( $(cat /sys/class/block/$(basename "$dev")/size) * 512 ))
+  echo "$s"
 }
-need boot boot.img
-need vendor vendor.img
-need vbmeta vbmeta-disabled.img
-unzip -l "$ZIP" ubuntu.img >/dev/null 2>&1 || fail "nello zip manca ubuntu.img"
-unzip -l "$ZIP" dtbo.img >/dev/null 2>&1 && [ -e "$BN/dtbo" ] && need dtbo dtbo.img
+unzip -p "$ZIP" SIZES > /tmp/horizon.sizes 2>/dev/null && [ -s /tmp/horizon.sizes ] || fail "lo zip è incompleto (manca SIZES): riscaricalo"
+unzip -p "$ZIP" SHA256SUMS > /tmp/horizon.sha256 2>/dev/null && [ -s /tmp/horizon.sha256 ] || fail "lo zip è incompleto (manca SHA256SUMS): riscaricalo"
+# file → partizione
+part() { case $1 in vbmeta-disabled.img) echo vbmeta;; ubuntu.img) echo system;; *) echo ${1%.img};; esac; }
+while read -r name bytes; do
+  p=$(part $name)
+  [ -e "$BN/$p" ] || { [ $p = dtbo ] && continue; fail "manca la partizione $p"; }
+  s=$(size $p)
+  [ "$bytes" -le "$s" ] || fail "$name ($bytes byte) non entra nella partizione $p ($s byte)"
+done < /tmp/horizon.sizes
 
 # 3) smonta tutto quello che TWRP ha montato
-for m in /system_root /system /vendor /data /sdcard; do umount "$m" 2>/dev/null; done
+for m in /system_root /system /vendor /product /data /sdcard; do umount "$m" 2>/dev/null; done
 
-# 4) impronte: controlla prima di scrivere
-ui "Controllo dei file..."
-unzip -p "$ZIP" SHA256SUMS > /tmp/horizon.sha256 || fail "manca SHA256SUMS"
+# 4) impronte: controlla tutto prima di scrivere
+ui "Controllo dei file (qualche minuto)..."
 while read -r sum name; do
   got=$(unzip -p "$ZIP" "$name" | sha256sum | cut -d' ' -f1)
   [ "$got" = "$sum" ] || fail "$name è danneggiato (impronta diversa): riscarica lo zip"
 done < /tmp/horizon.sha256
-progress 0.15
+progress 0.3
+
+# 5) dati in ext4 (Android li lascia cifrati). Si prova prima a formattarli; se TWRP non ha gli strumenti
+#    vanno bene anche dati già formattati da "Wipe -> Format Data".
+UD=$(readlink -f "$BN/userdata")
+ui "Formatto i dati (tutto viene cancellato)..."
+FORMATTED=0
+for mk in mke2fs /sbin/mke2fs /system/bin/mke2fs; do
+  if command -v $mk >/dev/null 2>&1 && $mk -F -t ext4 -L userdata "$UD" >/dev/null 2>&1; then FORMATTED=1; break; fi
+done
+if [ $FORMATTED = 0 ] && command -v make_ext4fs >/dev/null 2>&1 && make_ext4fs "$UD" >/dev/null 2>&1; then FORMATTED=1; fi
+if [ $FORMATTED = 0 ]; then
+  mkdir -p /tmp/hzdata
+  if mount -t ext4 "$UD" /tmp/hzdata 2>/dev/null; then
+    umount /tmp/hzdata; ui "Uso i dati già formattati in ext4."
+  else
+    fail "non riesco a formattare i dati: in TWRP fai Wipe -> Format Data (scrivi yes), poi rifai lo zip"
+  fi
+fi
+progress 0.35
 
 write() {  # file partizione
   ui "Scrivo $2..."
-  unzip -p "$ZIP" "$1" | dd of="$BN/$2" bs=4M 2>/dev/null || fail "scrittura di $2 non riuscita"
+  WROTE=1
+  unzip -p "$ZIP" "$1" | dd of="$BN/$2" bs=4194304 2>/dev/null || fail "scrittura di $2 non riuscita"
   sync
 }
-write vbmeta-disabled.img vbmeta;  progress 0.2
-write boot.img boot;               progress 0.25
-if unzip -l "$ZIP" dtbo.img >/dev/null 2>&1 && [ -e "$BN/dtbo" ]; then write dtbo.img dtbo; fi
-write vendor.img vendor;           progress 0.4
-
-# 5) dati: formattati (Android 14 li aveva cifrati, Ubuntu Touch vuole un ext4 pulito), poi il sistema
-ui "Formatto i dati (tutto viene cancellato)..."
-UD=$(readlink -f "$BN/userdata")
-if command -v mke2fs >/dev/null; then mke2fs -F -t ext4 -L userdata "$UD" >/dev/null 2>&1 || fail "formattazione dei dati non riuscita"
-elif command -v make_ext4fs >/dev/null; then make_ext4fs "$UD" >/dev/null 2>&1 || fail "formattazione dei dati non riuscita"
-else fail "TWRP senza mke2fs: usa 'fastboot format:ext4 userdata' e riprova"; fi
-progress 0.5
-mkdir -p /tmp/hzdata
-mount -t ext4 "$UD" /tmp/hzdata || fail "non riesco a montare i dati appena formattati"
-FREE=$(df -k /tmp/hzdata | awk 'NR==2{print $4}')
-NEED=$(unzip -l "$ZIP" ubuntu.img | awk 'NR==4{print int($1/1024)}')
-[ "$FREE" -gt "$((NEED + 524288))" ] || { umount /tmp/hzdata; fail "spazio insufficiente nei dati"; }
-ui "Copio il sistema Horizon (qualche minuto)..."
-unzip -p "$ZIP" ubuntu.img > /tmp/hzdata/ubuntu.img || { umount /tmp/hzdata; fail "copia del sistema non riuscita"; }
-sync
-umount /tmp/hzdata
-progress 1.0
+write vbmeta-disabled.img vbmeta;  progress 0.4
+write boot.img boot;               progress 0.45
+if grep -q ' dtbo.img$' /tmp/horizon.sha256 && [ -e "$BN/dtbo" ]; then write dtbo.img dtbo; fi
+write vendor.img vendor;           progress 0.55
+ui "Scrivo il sistema Horizon (qualche minuto)..."
+write ubuntu.img system;           progress 1.0
 ui ""
 ui "Fatto. Riavvia il sistema (Reboot -> System)."
 ui "Il primo avvio dura qualche minuto."

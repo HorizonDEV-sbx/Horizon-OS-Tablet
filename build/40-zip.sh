@@ -1,5 +1,6 @@
 #!/bin/bash
-# Zip da installare con TWRP: boot, dtbo, vendor (Android 9), vbmeta senza verifica e il sistema (ubuntu.img).
+# Zip da installare con TWRP: boot, dtbo, vendor (Android 9), vbmeta senza verifica e il sistema (ubuntu.img,
+# scritto nella partizione system). SIZES dà le dimensioni allo script senza dipendere da "unzip -l".
 source /src/build/common.sh
 for f in boot.img ubuntu.img vendor.img; do [[ -f $OUT/$f ]] || die "manca $f: ./build.sh kernel|vendor|system"; done
 # lo unzip di TWRP e la FAT della scheda SD non reggono file da 4 GB o più
@@ -22,10 +23,11 @@ FILES="boot.img vendor.img ubuntu.img vbmeta-disabled.img"
 [[ -f $OUT/dtbo.img ]] && FILES="$FILES dtbo.img"
 for f in $FILES; do ln -f "$OUT/$f" "$Z/$f" 2>/dev/null || cp --sparse=always "$OUT/$f" "$Z/$f"; done
 (cd "$Z" && sha256sum $FILES > SHA256SUMS)
+(cd "$Z" && for f in $FILES; do echo "$f $(stat -L -c %s "$f")"; done > SIZES)
 NAME=horizon-os-tablet-$VERSION-X606X-twrp.zip
 rm -f "$OUT/$NAME"
 log "comprimo lo zip (qualche minuto)"
-(cd "$Z" && zip -q -6 -r "$OUT/$NAME" META-INF SHA256SUMS $FILES)
+(cd "$Z" && zip -q -6 -r "$OUT/$NAME" META-INF SHA256SUMS SIZES $FILES)
 (cd "$OUT" && sha256sum "$NAME" > "$NAME.sha256")
 rm -rf "$Z"
 log "pronto: $OUT/$NAME ($(du -h "$OUT/$NAME" | cut -f1))"
