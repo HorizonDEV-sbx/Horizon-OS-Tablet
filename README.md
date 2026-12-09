@@ -1,173 +1,152 @@
 # Horizon OS Tablet — Lenovo Tab M10 FHD Plus (TB-X606X)
 
-Horizon OS Tablet sostituisce Android di Lenovo con **Android 14 (LineageOS 21 GSI)** con lo stile di
-Horizon OS: animazione di avvio Horizon, **Horizon Launcher** (barra a pillola viola sospesa, pulsante
-Start, app fissate nei cerchi, orologio grande sul desktop), sfondo Horizon e colori di sistema viola.
-Include Google Play e [Horizon Kinect](https://github.com/HorizonDEV-sbx/Horizon-Kinect) (il tablet come
-secondo schermo del PC con [Horizon OS](https://github.com/HorizonDEV-sbx/Horizon-OS)).
+Dalla versione 0.3.0 Horizon OS Tablet è **Linux**: [Ubuntu Touch](https://ubports.com) 24.04 (UBports)
+con l'interfaccia Lomiri e lo stile di Horizon OS. Non è più Android: le versioni Android (fino alla 0.2.x)
+restano nelle [release](https://github.com/HorizonDEV-sbx/Horizon-OS-Tablet/releases).
 
-![Horizon OS Tablet](docs/tablet-recents.jpg)
+Cosa c'è:
 
-| Setup di Horizon | Menu Start |
-|---|---|
-| ![Setup](docs/tablet-setup0.jpg) | ![Start](docs/tablet-drawer2.jpg) |
+- **barra a pillola** viola in basso: Start (tutte le app, con la ricerca), app fissate, app aperte con il puntino;
+  **orologio in alto**; colore d'accento #cc4df0 e sfondo Horizon;
+- **Horizon Setup**: lingua (l'italiano è proposto), tastiera, Wi-Fi, fuso orario, utente, Horizon Account, codice;
+- **App Store** come quello del PC: app consigliate e ricerca in **Flathub** (solo app per ARM 64 bit, quelle adatte
+  al tocco prima) e **OpenStore** (le app di Ubuntu Touch);
+- **Horizon Kinect** per Linux: il tablet come secondo schermo del PC con [Horizon OS](https://github.com/HorizonDEV-sbx/Horizon-OS);
+- **Horizon Account** nel Setup e in **Impostazioni → Horizon** (sfondo sincronizzato);
+- **Aggiornamenti** firmati da Horizon (Ed25519, la stessa chiave di Horizon OS per PC).
 
 Il tablet ha un processore ARM (MediaTek Helio P22T): la ISO di Horizon OS per PC non funziona qui.
-I driver (Wi-Fi, schermo, touch, LTE, fotocamera) restano quelli di Lenovo, nella partizione vendor del
-tablet: Horizon OS Tablet sostituisce solo la partizione system.
 
-> **Attenzione.** Sbloccare il bootloader **cancella tutti i dati** del tablet. La procedura è fatta
-> dalla comunità e non è supportata da Lenovo. Le versioni sono provate nell'emulatore Android
-> e controllate al computer; sul TB-X606X reale ogni nuova versione è comunque una prova.
-> Per tornare ad Android di Lenovo vedi l'ultima sezione.
+> **Attenzione — leggi prima.**
+> - L'installazione **cancella tutti i dati** del tablet.
+> - Horizon OS Tablet 0.3.0 **non è ancora stato provato su un TB-X606X vero**: kernel, sistema e app si
+>   costruiscono e sono controllati al computer (vedi «Cosa è stato provato»), ma il primo avvio sul tablet è una prova.
+> - Fotocamere, GPS e modem LTE dipendono dai driver Lenovo e potrebbero non funzionare.
+> - Per tornare ad Android di Lenovo vedi l'ultima sezione: si può sempre.
 
-## File
+## Come funziona
 
-Nelle [release](https://github.com/HorizonDEV-sbx/Horizon-OS-Tablet/releases/latest) o, dopo la build, in `work/out/`:
+Ubuntu Touch usa i driver Android del tablet tramite **Halium 9** (libhybris, Android in un contenitore LXC).
+Il port di UBports per il TB-X606 usa il kernel Lenovo **Android 9** (Linux 4.9), quindi lo zip scrive:
 
-| File | Cosa è |
+| Partizione | Cosa ci va |
 |---|---|
-| `horizon-os-tablet-VERSIONE-arm64_bgN.img.gz` | il sistema (da decomprimere: 1,4 GB → 3,1 GB) |
-| `vbmeta-disabled.img` | disattiva la verifica dell'immagine di Lenovo (4 KB) |
-| `horizon-os-tablet-VERSIONE-arm64_bgN.sha256` | impronte per controllare i file |
+| `boot` | kernel Lenovo Android 9 (con le opzioni che servono a Ubuntu Touch) + initramfs Halium |
+| `vendor`, `dtbo` | driver Lenovo **Android 9** (dal firmware Lenovo, vedi sotto) |
+| `vbmeta` | verifica disattivata |
+| `userdata` | formattata; il sistema Horizon è il file `/userdata/ubuntu.img` |
 
-## Prima di iniziare
+Non tocca bootloader (`lk`, `preloader`), `modem`, `nvram`, `nvdata`, `persist`, `protect`: lì ci sono IMEI e
+calibrazioni. Il bootloader resta quello di Android 10 (niente downgrade con SP Flash Tool).
 
-- Batteria sopra il 50% e un cavo USB-C che trasferisce dati.
-- Sul computer: gli strumenti `adb` e `fastboot`.
-  - Mac: `brew install android-platform-tools`
-  - Windows: "SDK Platform-Tools" dal sito Android Developers, più il driver USB di Lenovo.
+## Cosa ti serve
+
+- Il tablet **sbloccato** con **TWRP** (se hai già installato Horizon OS Tablet Android, ce l'hai).
+- Batteria sopra il 50%, cavo USB-C dati, `adb` sul computer (Mac: `brew install android-platform-tools`).
+- Lo zip `horizon-os-tablet-VERSIONE-X606X-twrp.zip` e il suo `.sha256` dalle
+  [release](https://github.com/HorizonDEV-sbx/Horizon-OS-Tablet/releases) (o dalla build, in `work/out/`).
 - Salva foto e documenti: verranno cancellati.
-- Il tablet deve avere l'ultimo aggiornamento Lenovo (Android 10).
 
-Controlla i file:
-
-```bash
-shasum -a 256 -c horizon-os-tablet-VERSIONE-arm64_bgN.sha256
-```
+Controlla lo zip:
 
 ```bash
-gunzip -k horizon-os-tablet-VERSIONE-arm64_bgN.img.gz
+shasum -a 256 -c horizon-os-tablet-0.3.0-X606X-twrp.zip.sha256
 ```
 
-## 1. Opzioni sviluppatore
+## Installazione con TWRP
 
-Sul tablet: **Impostazioni → Info sul tablet** → tocca 7 volte **Numero build**. Poi in
-**Impostazioni → Sistema → Opzioni sviluppatore** attiva **Sblocco OEM** e **Debug USB**.
-Collega il tablet e accetta la richiesta "Consentire il debug USB?".
+1. Copia lo zip sul tablet (scheda SD o memoria interna), oppure tienilo sul computer per `adb sideload`.
+2. Spegni il tablet e avvia TWRP (accensione + volume su).
+3. **Install** → scegli lo zip → scorri per confermare. Oppure **Advanced → ADB Sideload** e dal computer:
 
 ```bash
-adb devices
+adb sideload horizon-os-tablet-0.3.0-X606X-twrp.zip
 ```
 
-## 2. Sblocco del bootloader (cancella tutto)
+4. Lo zip controlla che sia un TB-X606X e le impronte di ogni file, poi scrive le partizioni, formatta i dati
+   e copia il sistema (qualche minuto).
+5. **Reboot → System**. Se TWRP propone di installare la sua app: **no**. Il primo avvio dura qualche minuto,
+   poi parte Horizon Setup.
+
+Se TWRP non ha `mke2fs`, lo zip si ferma prima di formattare: in quel caso, dal bootloader,
 
 ```bash
-adb reboot bootloader
+fastboot format:ext4 userdata
 ```
 
-```bash
-fastboot flashing unlock
-```
+e installa di nuovo lo zip.
 
-Sul tablet conferma con i tasti del volume e il tasto di accensione. Poi:
+## Aggiornamenti
 
-```bash
-fastboot reboot
-```
+Apri **Aggiornamenti** (o Impostazioni → Horizon): l'app cerca `horizon-os-tablet-update-VERSIONE.tar` nelle
+release di GitHub, oppure nella cartella **Download** se ce lo copi a mano. Un servizio di sistema controlla la
+firma Ed25519 e la versione: un file modificato o non firmato non viene installato. Al riavvio l'initramfs
+sostituisce il sistema (e il kernel) in modo sicuro; app, impostazioni e file restano.
 
-Il tablet si riavvia azzerato: completa la configurazione in fretta (senza account), riattiva
-**Opzioni sviluppatore → Debug USB** come al punto 1.
+## Problemi noti
 
-## 3. Installazione di Horizon OS Tablet
-
-```bash
-adb reboot bootloader
-```
-
-```bash
-fastboot --disable-verity --disable-verification flash vbmeta vbmeta-disabled.img
-```
-
-```bash
-fastboot flash system horizon-os-tablet-VERSIONE-arm64_bgN.img
-```
-
-Se `fastboot` risponde che la partizione system non esiste o di usare fastbootd:
-
-```bash
-fastboot reboot fastboot
-```
-
-```bash
-fastboot flash system horizon-os-tablet-VERSIONE-arm64_bgN.img
-```
-
-Poi azzera i dati (obbligatorio: Android 14 usa una cifratura diversa da quella di Lenovo) e riavvia:
-
-```bash
-fastboot -w
-```
-
-```bash
-fastboot reboot
-```
-
-Il primo avvio dura qualche minuto, con l'animazione Horizon.
-
-## 4. Dopo il primo avvio
-
-Parte il **setup di Horizon**: benvenuto, Wi-Fi, account Google (facoltativo), pronto. Imposta da solo
-tema scuro, animazioni rapide e navigazione a 3 tasti; poi resta la Home di Horizon.
-
-- **Start** apre il menu con tutte le app e la ricerca; **tieni premuta** un'app per fissarla o
-  toglierla dalla barra. Le app aperte compaiono nella barra con un puntino viola (la prima volta
-  tocca l'avviso sulla Home per consentirlo).
-- Correzioni consigliate dalla comunità per questo tablet, in **Impostazioni → Phh Treble Settings →
-  Misc**: *Bluetooth workarounds* = Mediatek; *Use alternate way to detect headsets* e *Force headset
-  switch* attivi; poi riavvia.
-- Le nuove versioni di Horizon Launcher e Horizon Kinect arrivano da queste release e da quelle di
-  Horizon Kinect: sulla Home compare l'avviso "Disponibile …".
-
-## Problemi noti (segnalati dalla comunità con le GSI Android 13/14 su questo tablet)
-
-- In video, fotocamera e GIF i colori possono apparire sbiaditi o verdastri.
-- Alcune app bancarie possono non funzionare (controlli di sicurezza di Google).
-- LTE, fotocamera e GPS non sono ancora verificati con Horizon OS Tablet.
+- **Mai provato sul tablet vero** (vedi sopra). Le cose più a rischio: il kernel Android 9 con il bootloader
+  Android 10, il sistema come file su `userdata`, la barra a pillola dentro Lomiri.
+- Fotocamere, GPS, modem LTE e sensori dipendono dai driver Lenovo: probabilmente alcuni non funzionano.
+- Le app Flatpak non sono fatte per il tocco: l'App Store mostra prima quelle adatte, ma non tutte funzionano bene
+  su Mir/Lomiri.
+- Il colore d'accento del PC non si sincronizza ancora (con Horizon Account si sincronizza lo sfondo).
+- Waydroid (app Android) è nella base di Ubuntu Touch ma non è configurato.
+- L'interfaccia non si può provare in QEMU: Ubuntu Touch 24.04 disegna solo con i driver Android (Halium).
 
 ## Tornare ad Android di Lenovo
 
 Con **Lenovo Rescue and Smart Assistant** (LMSA, per Windows): *Rescue* → modello **TB-X606X** →
 scarica e installa il firmware originale. Il tablet torna come nuovo (i dati vengono cancellati).
-Facoltativo, dopo: `fastboot flashing lock` per richiudere il bootloader, **solo** con il firmware
-Lenovo originale installato (con Horizon OS Tablet il tablet non si avvierebbe più).
+Facoltativo, dopo: `fastboot flashing lock` per richiudere il bootloader, **solo** con il firmware Lenovo
+originale installato.
 
 ## Come si costruisce
+
+Serve Docker (Mac Apple Silicon o Linux arm64: la build è arm64 nativa, nessuna emulazione).
 
 ```bash
 git clone --recurse-submodules https://github.com/HorizonDEV-sbx/Horizon-OS-Tablet.git
 ```
 
 ```bash
-./build.sh apps
+./build.sh all
 ```
 
-```bash
-./build.sh image
-```
+Passi singoli: `kernel`, `system`, `vendor`, `zip`, `update` (vedi `./build.sh`). I file grandi stanno nel volume
+Docker `horizon-tablet-work`; i risultati vanno in `work/out/linux-VERSIONE/`. Ogni download viene annotato con la
+sua impronta in `SHA256SUMS` del volume.
 
-Serve Docker. La base `lineage-21.0-20250621-UNOFFICIAL-arm64_bgN-signed.img.gz` (GSI di Andy Yan,
-basata su TrebleDroid) va scaricata in `work/download/` da sourceforge.net/projects/andyyan-gsi
-(cartella `lineage-21-td`). Le app si firmano con `keys/horizon-tablet.jks` (esclusa da git: fanne
-una copia, serve per gli aggiornamenti).
+**Firmware Lenovo Android 9 (per `vendor`).** Non è nel repository: metti in `work/download/` il pacchetto Lenovo
+**Android 9** del TB-X606X (zip o cartella per SP Flash Tool, con `*_Android_scatter.txt`, per esempio la build
+`S300175` ROW). LMSA scarica solo l'ultimo firmware (Android 10), quindi il pacchetto Android 9 va cercato a parte:
+usa una fonte di cui ti fidi. `./build.sh vendor` controlla che `vendor.img` sia davvero Android 9 e del TB-X606
+e scrive le impronte in `work/out/linux-VERSIONE/firmware-android9.sha256`.
+
+**Aggiornamenti firmati.** `./build.sh update` firma con `keys/horizon-update.key` (la chiave di Horizon OS, esclusa
+da git); il tablet controlla con la chiave pubblica `system/overlay/usr/share/horizon/update-key.pub`.
 
 | Cartella | Cosa contiene |
 |---|---|
-| `launcher/` | Horizon Launcher: Home con la barra a pillola, menu Start, app aperte, aggiornamenti |
-| `setup/` | Horizon Setup: configurazione iniziale (app privilegiata) |
-| `kinect/` | Horizon Kinect (submodule, repo [Horizon-Kinect](https://github.com/HorizonDEV-sbx/Horizon-Kinect)) |
-| `build-image.sh` | modifica la GSI: toglie launcher, setup e app pesanti di LineageOS/Google, aggiunge Horizon |
+| `port/` | port UBports del TB-X606: `deviceinfo`, opzioni del kernel, adattamenti, initramfs (aggiornamenti) |
+| `build/` | i passi della build (kernel, sistema, vendor, zip, aggiornamento) |
+| `system/` | pacchetti in più, file di sistema, modifiche a Lomiri (barra a pillola, Start, orologio, Setup) |
+| `apps/` | App Store, Aggiornamenti, Horizon Account (Python + QML con pyotherside) |
+| `install/` | lo script dello zip per TWRP |
+| `kinect/` | Horizon Kinect (submodule, repo [Horizon-Kinect](https://github.com/HorizonDEV-sbx/Horizon-Kinect)), app Linux in `kinect/linux/` |
+
+## Cosa è stato provato (0.3.0)
+
+- Build completa in Docker sul Mac: kernel e `boot.img`, sistema `ubuntu.img`, zip per TWRP, aggiornamento firmato.
+- Tutte le QML di Horizon (barra, Start, orologio, Setup, Impostazioni, App Store, Aggiornamenti) compilate dentro il
+  sistema costruito, con i moduli veri di Lomiri.
+- App Store e Aggiornamenti: ricerca vera in Flathub e OpenStore, controllo delle release.
+- Horizon Kinect per Linux contro un PC finto con un server VNC vero (`kinect/linux/test/kinect-linux-test.sh`).
+- Lo zip TWRP in una simulazione con partizioni finte: scrive i file giusti e non tocca il bootloader.
+- **Non provato:** tutto sul tablet vero, e l'interfaccia in funzione (serve la grafica del tablet).
 
 ## Licenza
 
-[GPL-3.0](LICENSE). Crediti: LineageOS, Andy Yan (GSI), TrebleDroid/phhusson e la comunità XDA del TB-X606.
+[GPL-3.0](LICENSE). Crediti: [UBports](https://ubports.com) (Ubuntu Touch, Lomiri, Halium), il port UBports del
+TB-X606 ([lenovo-x606](https://gitlab.com/ubports/porting/community-ports/android9/lenovo-tab-m10-fhd-plus)),
+da cui vengono gli adattamenti in `port/overlay` (Apache-2.0), e la comunità XDA del TB-X606.
