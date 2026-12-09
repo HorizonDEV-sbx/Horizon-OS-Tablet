@@ -5,7 +5,7 @@
 2. download(url): lo scarica in ~/.local/share/horizon-update/.
 3. apply(path): scrive il file "request"; il servizio di sistema horizon-update-apply controlla la firma
    Ed25519, prepara il sistema nuovo su /userdata e scrive status.json.
-4. reboot(): al riavvio l'initramfs sostituisce ubuntu.img (e boot.img) in modo sicuro.
+4. reboot(): al riavvio l'initramfs scrive il sistema nuovo nella partizione system (e boot.img).
 Eventi per la QML: ("progress", percento), ("downloaded", percorso), ("error", testo).
 """
 import glob

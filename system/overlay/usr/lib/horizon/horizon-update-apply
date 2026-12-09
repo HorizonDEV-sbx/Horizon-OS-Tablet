@@ -7,7 +7,7 @@ L'app Aggiornamenti (utente phablet) scarica horizon-os-tablet-update-VERSIONE.t
   2. che la versione sia più nuova di quella installata e che si possa aggiornare da questa (min_version);
   3. le impronte di ogni file.
 Solo allora copia il sistema nuovo in /userdata/horizon-update/ e scrive "pending": al riavvio l'initramfs
-(scripts/local-premount/horizon-update) lo mette al posto di /userdata/ubuntu.img. Lo stato per l'app va in
+(scripts/local-premount/horizon-update) lo scrive nella partizione system. Lo stato per l'app va in
 ~/.local/share/horizon-update/status.json. Un file non firmato o modificato non viene mai installato."""
 import hashlib
 import json
