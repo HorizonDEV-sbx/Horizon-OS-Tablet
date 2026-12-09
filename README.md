@@ -19,7 +19,7 @@ Il tablet ha un processore ARM (MediaTek Helio P22T): la ISO di Horizon OS per P
 
 > **Attenzione — leggi prima.**
 > - L'installazione **cancella tutti i dati** del tablet.
-> - Horizon OS Tablet 0.3.0 **non è ancora stato provato su un TB-X606X vero**: kernel, sistema e app si
+> - Horizon OS Tablet 0.3.x **non è ancora stato provato su un TB-X606X vero**: kernel, sistema e app si
 >   costruiscono e sono controllati al computer (vedi «Cosa è stato provato»), ma il primo avvio sul tablet è una prova.
 > - Fotocamere, GPS e modem LTE dipendono dai driver Lenovo e potrebbero non funzionare.
 > - Per tornare ad Android di Lenovo vedi l'ultima sezione: si può sempre.
@@ -34,7 +34,8 @@ Il port di UBports per il TB-X606 usa il kernel Lenovo **Android 9** (Linux 4.9)
 | `boot` | kernel Lenovo Android 9 (con le opzioni che servono a Ubuntu Touch) + initramfs Halium |
 | `vendor`, `dtbo` | driver Lenovo **Android 9** (dal firmware Lenovo, vedi sotto) |
 | `vbmeta` | verifica disattivata |
-| `userdata` | formattata; il sistema Horizon è il file `/userdata/ubuntu.img` |
+| `system` | il sistema Horizon (Ubuntu Touch 24.04, `ubuntu.img`): la partizione Android non serve più |
+| `userdata` | formattata in ext4: app, impostazioni e file |
 
 Non tocca bootloader (`lk`, `preloader`), `modem`, `nvram`, `nvdata`, `persist`, `protect`: lì ci sono IMEI e
 calibrazioni. Il bootloader resta quello di Android 10 (niente downgrade con SP Flash Tool).
@@ -50,7 +51,7 @@ calibrazioni. Il bootloader resta quello di Android 10 (niente downgrade con SP 
 Controlla lo zip:
 
 ```bash
-shasum -a 256 -c horizon-os-tablet-0.3.0-X606X-twrp.zip.sha256
+shasum -a 256 -c horizon-os-tablet-0.3.1-X606X-twrp.zip.sha256
 ```
 
 ## Installazione con TWRP
@@ -60,33 +61,29 @@ shasum -a 256 -c horizon-os-tablet-0.3.0-X606X-twrp.zip.sha256
 3. **Install** → scegli lo zip → scorri per confermare. Oppure **Advanced → ADB Sideload** e dal computer:
 
 ```bash
-adb sideload horizon-os-tablet-0.3.0-X606X-twrp.zip
+adb sideload horizon-os-tablet-0.3.1-X606X-twrp.zip
 ```
 
-4. Lo zip controlla che sia un TB-X606X e le impronte di ogni file, poi scrive le partizioni, formatta i dati
-   e copia il sistema (qualche minuto).
+4. Lo zip controlla che sia un TB-X606X, che ogni file entri nella sua partizione e le impronte di ogni file;
+   solo dopo formatta i dati e scrive le partizioni, sistema compreso (qualche minuto).
+   Se qualcosa non va si ferma prima di toccare il tablet e scrive il motivo: annotalo.
 5. **Reboot → System**. Se TWRP propone di installare la sua app: **no**. Il primo avvio dura qualche minuto,
    poi parte Horizon Setup.
 
-Se TWRP non ha `mke2fs`, lo zip si ferma prima di formattare: in quel caso, dal bootloader,
-
-```bash
-fastboot format:ext4 userdata
-```
-
-e installa di nuovo lo zip.
+Se TWRP non riesce a formattare i dati da solo, lo zip si ferma senza toccare nulla: in TWRP fai
+**Wipe → Format Data** (scrivi `yes`) e installa di nuovo lo zip.
 
 ## Aggiornamenti
 
 Apri **Aggiornamenti** (o Impostazioni → Horizon): l'app cerca `horizon-os-tablet-update-VERSIONE.tar` nelle
 release di GitHub, oppure nella cartella **Download** se ce lo copi a mano. Un servizio di sistema controlla la
 firma Ed25519 e la versione: un file modificato o non firmato non viene installato. Al riavvio l'initramfs
-sostituisce il sistema (e il kernel) in modo sicuro; app, impostazioni e file restano.
+scrive il sistema nuovo (e il kernel); se si spegne a metà, al riavvio successivo ricomincia; app, impostazioni e file restano.
 
 ## Problemi noti
 
 - **Mai provato sul tablet vero** (vedi sopra). Le cose più a rischio: il kernel Android 9 con il bootloader
-  Android 10, il sistema come file su `userdata`, la barra a pillola dentro Lomiri.
+  Android 10, il sistema nella partizione `system`, la barra a pillola dentro Lomiri.
 - Fotocamere, GPS, modem LTE e sensori dipendono dai driver Lenovo: probabilmente alcuni non funzionano.
 - Le app Flatpak non sono fatte per il tocco: l'App Store mostra prima quelle adatte, ma non tutte funzionano bene
   su Mir/Lomiri.
