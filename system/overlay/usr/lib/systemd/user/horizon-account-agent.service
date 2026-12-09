@@ -1,0 +1,10 @@
+[Unit]
+Description=Horizon Account: profilo, sfondo sincronizzato e presenza per Horizon Kinect
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/share/horizon/apps/account/agent.py
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target
