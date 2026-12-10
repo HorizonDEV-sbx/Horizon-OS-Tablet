@@ -38,11 +38,17 @@ Il port di UBports per il TB-X606 usa il kernel Lenovo **Android 9** (Linux 4.9)
 | `userdata` | formattata in ext4: app, impostazioni e file |
 
 Non tocca bootloader (`lk`, `preloader`), `modem`, `nvram`, `nvdata`, `persist`, `protect`: lì ci sono IMEI e
-calibrazioni. Il bootloader resta quello di Android 10 (niente downgrade con SP Flash Tool).
+calibrazioni. Il bootloader però **deve essere quello di Android 9**: il kernel Android 9 avviato dal bootloader di
+Android 10 va in bootloop (provato sul tablet con la 0.3.3). Per questo prima si rimette il firmware Lenovo
+Android 9 con SP Flash Tool (sotto), come chiede anche il port di UBports. Dalla 0.3.4 lo zip controlla il
+bootloader e si ferma, senza toccare nulla, se non è quello di Android 9.
 
 ## Cosa ti serve
 
-- Il tablet **sbloccato** con **TWRP** (se hai già installato Horizon OS Tablet Android, ce l'hai).
+- Il tablet **sbloccato** (`fastboot flashing unlock`, una volta sola) e l'immagine di **TWRP** per il TB-X606.
+- Il firmware Lenovo **Android 9** `TB-X606X_S100109_200412_BMP.zip` (da
+  [lolinet](https://mirrors-obs-1.lolinet.com/firmware/lenowow/2020/Tab_M10_FHD_Plus_2nd_Gen/TB-X606X/)) e
+  **SP Flash Tool** per Linux o Windows (versione 5.x).
 - Batteria sopra il 50%, cavo USB-C dati, `adb` sul computer (Mac: `brew install android-platform-tools`).
 - Lo zip `horizon-os-tablet-VERSIONE-X606X-twrp.zip` e il suo `.sha256` dalle
   [release](https://github.com/HorizonDEV-sbx/Horizon-OS-Tablet/releases) (o dalla build, in `work/out/`).
@@ -51,17 +57,43 @@ calibrazioni. Il bootloader resta quello di Android 10 (niente downgrade con SP 
 Controlla lo zip:
 
 ```bash
-shasum -a 256 -c horizon-os-tablet-0.3.1-X606X-twrp.zip.sha256
+shasum -a 256 -c horizon-os-tablet-0.3.4-X606X-twrp.zip.sha256
 ```
 
-## Installazione con TWRP
+## 1. Firmware Android 9 con SP Flash Tool
+
+Serve una volta sola (e fa uscire anche da un bootloop: SP Flash Tool lavora a tablet spento).
+
+1. Scompatta `TB-X606X_S100109_200412_BMP.zip` in una cartella.
+2. Su Linux: ferma ModemManager, che altrimenti si prende la porta del tablet, e avvia SP Flash Tool da root:
+   ```bash
+   sudo systemctl stop ModemManager
+   ```
+   ```bash
+   sudo ./flash_tool.sh
+   ```
+3. In SP Flash Tool, scheda **Download**:
+   - *Download-Agent*: `MTK_AllInOne_DA_6765.bin` (dalla cartella del firmware);
+   - *Scatter-loading File*: `MT6765_Android_scatter.txt`;
+   - *Authentication File* (se lo chiede, anche in *Options*): `auth_sv5.auth`;
+   - nella riga **recovery** fai doppio clic sulla posizione e scegli la tua **immagine di TWRP** al posto di
+     `recovery.img`: così TWRP è già pronto alla fine.
+4. Scegli **Download Only**. **Mai** *Format All + Download*: cancellerebbe NVRAM (IMEI, calibrazioni) e lo sblocco.
+5. Premi **Download**, poi collega il tablet spento (o in bootloop: SP Flash Tool lo prende al riavvio). Se non lo
+   vede, collegalo tenendo premuti **volume su + volume giù**.
+6. Alla spunta verde scollega il tablet e accendilo: deve partire Android 9 (il primo avvio dura qualche minuto).
+   Se parte, il tablet è a posto e si può installare Horizon.
+
+Se SP Flash Tool rifiuta l'autenticazione, l'alternativa libera è [mtkclient](https://github.com/bkerler/mtkclient).
+
+## 2. Installazione con TWRP
 
 1. Copia lo zip sul tablet (scheda SD o memoria interna), oppure tienilo sul computer per `adb sideload`.
 2. Spegni il tablet e avvia TWRP (accensione + volume su).
 3. **Install** → scegli lo zip → scorri per confermare. Oppure **Advanced → ADB Sideload** e dal computer:
 
 ```bash
-adb sideload horizon-os-tablet-0.3.1-X606X-twrp.zip
+adb sideload horizon-os-tablet-0.3.4-X606X-twrp.zip
 ```
 
 4. Lo zip controlla che sia un TB-X606X, che ogni file entri nella sua partizione e le impronte di ogni file;
@@ -82,8 +114,9 @@ scrive il sistema nuovo (e il kernel); se si spegne a metà, al riavvio successi
 
 ## Problemi noti
 
-- **Mai provato sul tablet vero** (vedi sopra). Le cose più a rischio: il kernel Android 9 con il bootloader
-  Android 10, il sistema nella partizione `system`, la barra a pillola dentro Lomiri.
+- **Il primo avvio sul tablet vero non è ancora riuscito.** Con il bootloader di Android 10 si va in bootloop:
+  per questo ora serve il firmware Android 9 (sopra). Restano da provare il sistema nella partizione `system` e la
+  barra a pillola dentro Lomiri.
 - Fotocamere, GPS, modem LTE e sensori dipendono dai driver Lenovo: probabilmente alcuni non funzionano.
 - Le app Flatpak non sono fatte per il tocco: l'App Store mostra prima quelle adatte, ma non tutte funzionano bene
   su Mir/Lomiri.
