@@ -6,15 +6,27 @@
 # Usa solo "unzip -p" (c'è in ogni TWRP): le dimensioni dei file stanno in SIZES, le impronte in SHA256SUMS.
 OUTFD=$2
 ZIP=$3
-ui() { echo "ui_print $*" >&$OUTFD; echo "ui_print" >&$OUTFD; }
-progress() { echo "set_progress $1" >&$OUTFD; }
+LOG=/tmp/horizon-install.log
+: > $LOG
+# TWRP legge i messaggi da OUTFD; ">&$OUTFD" non funziona in mksh con descrittori da 10 in su,
+# /proc/self/fd/$OUTFD sì (come fa Magisk). Tutto va anche nel registro.
+ui() {
+  printf 'ui_print %s\nui_print\n' "$*" >> /proc/self/fd/$OUTFD 2>/dev/null || printf 'ui_print %s\nui_print\n' "$*" >&$OUTFD
+  echo "$*" >> $LOG
+}
+progress() { echo "set_progress $1" >> /proc/self/fd/$OUTFD 2>/dev/null; }
+# il registro va anche accanto allo zip (per esempio sulla scheda SD), da leggere al computer
+savelog() { cp $LOG "$(dirname "$ZIP")/horizon-install.log" 2>/dev/null; cp $LOG /tmp/recovery-horizon.log 2>/dev/null; }
 WROTE=0
 fail() {
   ui "ERRORE: $*"
   if [ $WROTE = 0 ]; then ui "Il tablet non è stato toccato."; else ui "Installazione a metà: rifai lo zip prima di riavviare."; fi
+  ui "Registro: horizon-install.log accanto allo zip"
+  savelog
   exit 1
 }
-
+exec 2>>$LOG
+set -x
 ui "--------------------------------------------"
 ui " Horizon OS Tablet @VERSION@ (Linux)"
 ui " Ubuntu Touch 24.04 + Halium 9"
@@ -73,8 +85,8 @@ progress 0.3
 UD=$(readlink -f "$BN/userdata")
 ui "Formatto i dati (tutto viene cancellato)..."
 FORMATTED=0
-for mk in mke2fs /sbin/mke2fs /system/bin/mke2fs; do
-  if command -v $mk >/dev/null 2>&1 && $mk -F -t ext4 -L userdata "$UD" >/dev/null 2>&1; then FORMATTED=1; break; fi
+for mk in /sbin/mke2fs /system/bin/mke2fs /system/bin/mkfs.ext4 /sbin/mkfs.ext4; do
+  if [ -x $mk ] && $mk -F -t ext4 -L userdata "$UD" >/dev/null 2>&1; then FORMATTED=1; break; fi
 done
 if [ $FORMATTED = 0 ] && command -v make_ext4fs >/dev/null 2>&1 && make_ext4fs "$UD" >/dev/null 2>&1; then FORMATTED=1; fi
 if [ $FORMATTED = 0 ]; then
@@ -103,4 +115,5 @@ ui ""
 ui "Fatto. Riavvia il sistema (Reboot -> System)."
 ui "Il primo avvio dura qualche minuto."
 ui "Se TWRP propone di installare la sua app: NO."
+savelog
 exit 0

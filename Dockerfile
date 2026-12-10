@@ -16,4 +16,7 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
     && ./configure --prefix=/opt/python2 >/dev/null && make -j"$(nproc)" >/tmp/m.log 2>&1 && make install >/tmp/i.log 2>&1 \
     && cd / && rm -rf /tmp/Python-2.7.18 /tmp/py2.tgz \
     && rm -rf /var/lib/apt/lists/*
+# busybox statico arm64: va dentro lo zip per TWRP (strumenti uguali in ogni TWRP)
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends busybox-static \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /src

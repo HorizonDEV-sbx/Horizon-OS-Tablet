@@ -8,7 +8,8 @@ SZ=$(stat -c %s "$OUT/ubuntu.img")
 (( SZ < 4294967296 - 1048576 )) || die "ubuntu.img è $((SZ/1048576)) MB: deve restare sotto i 4 GB (togli pacchetti da system/packages.txt)"
 Z=$W/zip; rm -rf "$Z"; mkdir -p "$Z"
 cp -a /src/install/META-INF "$Z/"
-# update-binary: programma statico arm64 con dentro lo script (non tutti i TWRP hanno /sbin/sh)
+# update-binary: programma statico arm64 con dentro lo script e busybox (gli strumenti dei TWRP cambiano)
+file /bin/busybox | grep -q "statically linked" || die "manca busybox statico (busybox-static nel Dockerfile)"
 T=$(mktemp -d)
 sed "s/@VERSION@/$VERSION/g" /src/install/horizon-install.sh > "$T/horizon-install.sh"
 sh -n "$T/horizon-install.sh" || die "install/horizon-install.sh: errore di sintassi"
@@ -19,6 +20,10 @@ b = open(os.path.join(d, "horizon-install.sh"), "rb").read()
 with open(os.path.join(d, "horizon-install.h"), "w") as f:
     f.write("static const unsigned char horizon_install_sh[] = {" + ",".join(map(str, b)) + "};\n")
     f.write(f"static const unsigned int horizon_install_sh_len = {len(b)};\n")
+b = open("/bin/busybox", "rb").read()
+with open(os.path.join(d, "busybox.h"), "w") as f:
+    f.write("static const unsigned char busybox_bin[] = {" + ",".join(map(str, b)) + "};\n")
+    f.write(f"static const unsigned int busybox_bin_len = {len(b)};\n")
 EOF
 gcc -static -Os -s -I"$T" -o "$Z/META-INF/com/google/android/update-binary" /src/install/update-binary.c \
   || die "non riesco a compilare update-binary (serve gcc con la libc statica)"
