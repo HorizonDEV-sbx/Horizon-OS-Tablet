@@ -45,7 +45,8 @@ int main(int argc, char **argv) {
         chmod(bb, 0755);
         static const char *applets[] = {"sh", "unzip", "sha256sum", "dd", "cut", "grep", "sync", "readlink",
                                         "blockdev", "basename", "dirname", "mount", "umount", "cat", "mkdir",
-                                        "cp", "rm", "printf", "echo", "head", "tail", "stat", NULL};
+                                        "cp", "rm", "printf", "echo", "head", "tail", "stat", "ls", "blkid",
+                                        "strings", "tr", "wc", NULL};
         char link[256];
         for (int i = 0; applets[i]; i++) {
             snprintf(link, sizeof link, "%s/%s", bbdir, applets[i]);

@@ -5,6 +5,7 @@
 #   ./build.sh system   sistema: Ubuntu Touch 24.04 con Horizon (ubuntu.img)
 #   ./build.sh vendor   driver Lenovo Android 9 dal firmware in work/download/ (vendor.img, dtbo.img)
 #   ./build.sh zip      zip da installare con TWRP + impronte
+#   ./build.sh diag     zip di diagnosi per TWRP (non scrive nulla, salva i log sulla scheda SD)
 #   ./build.sh update   aggiornamento firmato (serve keys/horizon-update.key)
 #   ./build.sh all      tutto, nell'ordine
 #   ./build.sh shell    terminale nel container di build
@@ -35,7 +36,8 @@ case ${1:-} in
   zip)    step 40-zip ;;
   boot)   step 15-boot ;;
   update) step 50-update ;;
+  diag)   step 45-diag ;;
   all)    step 10-kernel; step 30-vendor; step 20-system; step 40-zip ;;
   shell)  run shell bash ;;
-  *) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
