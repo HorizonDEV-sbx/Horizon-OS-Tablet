@@ -8,7 +8,22 @@ SZ=$(stat -c %s "$OUT/ubuntu.img")
 (( SZ < 4294967296 - 1048576 )) || die "ubuntu.img è $((SZ/1048576)) MB: deve restare sotto i 4 GB (togli pacchetti da system/packages.txt)"
 Z=$W/zip; rm -rf "$Z"; mkdir -p "$Z"
 cp -a /src/install/META-INF "$Z/"
-sed -i "s/@VERSION@/$VERSION/g" "$Z/META-INF/com/google/android/update-binary"
+# update-binary: programma statico arm64 con dentro lo script (non tutti i TWRP hanno /sbin/sh)
+T=$(mktemp -d)
+sed "s/@VERSION@/$VERSION/g" /src/install/horizon-install.sh > "$T/horizon-install.sh"
+sh -n "$T/horizon-install.sh" || die "install/horizon-install.sh: errore di sintassi"
+python3 - "$T" <<'EOF'
+import os, sys
+d = sys.argv[1]
+b = open(os.path.join(d, "horizon-install.sh"), "rb").read()
+with open(os.path.join(d, "horizon-install.h"), "w") as f:
+    f.write("static const unsigned char horizon_install_sh[] = {" + ",".join(map(str, b)) + "};\n")
+    f.write(f"static const unsigned int horizon_install_sh_len = {len(b)};\n")
+EOF
+gcc -static -Os -s -I"$T" -o "$Z/META-INF/com/google/android/update-binary" /src/install/update-binary.c \
+  || die "non riesco a compilare update-binary (serve gcc con la libc statica)"
+file "$Z/META-INF/com/google/android/update-binary" | grep -q "statically linked" || die "update-binary non è statico"
+rm -rf "$T"
 # vbmeta vuoto con la verifica disattivata (flag 2), come "avbtool make_vbmeta_image --flags 2"
 python3 - "$OUT/vbmeta-disabled.img" <<'PY'
 import struct, sys

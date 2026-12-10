@@ -1,4 +1,4 @@
-#!/sbin/sh
+#!/bin/sh
 # Horizon OS Tablet @VERSION@ (Linux: Ubuntu Touch 24.04) — installazione da TWRP sul Lenovo TB-X606X.
 # Scrive boot, dtbo, vendor (Android 9 di Lenovo), vbmeta senza verifica e il sistema Horizon nella
 # partizione system (il kernel lo cerca lì: systempart= nella riga di comando), poi formatta i dati in ext4.
