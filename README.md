@@ -86,6 +86,33 @@ Serve una volta sola (e fa uscire anche da un bootloop: SP Flash Tool lavora a t
 
 Se SP Flash Tool rifiuta l'autenticazione, l'alternativa libera è [mtkclient](https://github.com/bkerler/mtkclient).
 
+### Dal Mac (senza SP Flash Tool)
+
+SP Flash Tool non esiste per macOS: si usa [mtkclient](https://github.com/bkerler/mtkclient) (libero, Python).
+Scrive le stesse partizioni di *Download Only* tranne il **preloader** (il file Lenovo non ha l'intestazione che
+SP Flash Tool gli aggiunge: resta quello che c'è) e la **recovery** (così TWRP resta). Prima salva una copia di
+bootloader, kernel, IMEI e calibrazioni in `work/backup-tablet-DATA/` e controlla che ogni immagine entri.
+
+```bash
+brew install libusb
+```
+```bash
+git clone --depth 1 https://github.com/bkerler/mtkclient work/mtkclient
+```
+```bash
+python3 -m venv work/mtkvenv && work/mtkvenv/bin/pip install pyusb pycryptodome pycryptodomex colorama pyserial capstone unicorn keystone-engine
+```
+```bash
+./build.sh vendor && ./build.sh android9
+```
+```bash
+tools/flash-android9-mac.sh
+```
+
+mtkclient importa `mfusepy`, che senza macFUSE si ferma: se non vuoi installare macFUSE, metti in
+`work/mtkvenv` un `mfusepy.py` vuoto con le classi `Operations`, `LoggingMixIn` e `FUSE` (serve solo a montare il
+tablet come disco, qui non si usa).
+
 ## 2. Installazione con TWRP
 
 1. Copia lo zip sul tablet (scheda SD o memoria interna), oppure tienilo sul computer per `adb sideload`.

@@ -1,7 +1,8 @@
 #!/bin/bash
 # Firmware Lenovo Android 9 pronto per mtkclient (il "Download Only" di SP Flash Tool, ma dal Mac):
 # immagini raw (le sparse convertite) in $OUT/../android9-<build>/ e partitions.txt "partizione file".
-# Restano fuori: recovery (così resta TWRP), userdata (si azzera l'inizio: Android 9 lo riformatta,
+# Restano fuori: preloader (il file Lenovo non ha l'intestazione EMMC_BOOT che SP Flash Tool aggiunge:
+# scritto così non partirebbe più nulla; resta quello che c'è), recovery (così resta TWRP), userdata (si azzera l'inizio: Android 9 lo riformatta,
 # poi lo zip di Horizon lo formatta di nuovo) e tutto quello che SP Flash Tool non scrive (nvram, nvdata...).
 source /src/build/common.sh
 FW=$W/vendor/fw
@@ -21,7 +22,7 @@ for blk in re.split(r"\n- partition_index:", txt):
 PY
 : > "$D/partitions.txt"
 while read -r part file region; do
-  case $part in recovery|userdata) continue;; esac
+  case $part in preloader|recovery|userdata) continue;; esac
   base=${file%.*}; ext=${file##*.}
   src=""; for c in "$base-verified.$ext" "$file"; do [[ -f $FW/$c ]] && { src=$c; break; }; done
   [[ -n $src ]] || die "manca $file per $part"
