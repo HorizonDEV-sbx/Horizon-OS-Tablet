@@ -69,6 +69,19 @@ while read -r name bytes; do
   [ "$bytes" -le "$s" ] || fail "$name ($bytes byte) non entra nella partizione $p ($s byte)"
 done < /tmp/horizon.sizes
 
+# 2b) bootloader: il kernel di Horizon è quello Android 9 e con il bootloader (lk) di Android 10 va in
+#     bootloop. Sul tablet deve esserci il firmware Lenovo Android 9 (S100109) messo con SP Flash Tool.
+if unzip -p "$ZIP" LK_ANDROID9 > /tmp/horizon.lk 2>/dev/null && [ -s /tmp/horizon.lk ]; then
+  read -r LKSIZE LKSUM LKFW < /tmp/horizon.lk
+  GOT=$(dd if="$BN/lk" bs=$LKSIZE count=1 2>/dev/null | sha256sum | cut -d' ' -f1)
+  if [ "$GOT" != "$LKSUM" ]; then
+    ui "Il bootloader del tablet non è quello di Android 9 ($LKFW)."
+    ui "Con questo Horizon andrebbe in bootloop."
+    fail "prima rimetti il firmware Lenovo Android 9 con SP Flash Tool (vedi README), poi TWRP e questo zip"
+  fi
+  ui "Bootloader Android 9: ok"
+fi
+
 # 3) smonta tutto quello che TWRP ha montato
 for m in /system_root /system /vendor /product /data /sdcard; do umount "$m" 2>/dev/null; done
 

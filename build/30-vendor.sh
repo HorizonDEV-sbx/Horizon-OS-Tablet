@@ -16,7 +16,7 @@ else
   for z in "$D"/*.zip; do
     [[ -f $z ]] || continue
     if unzip -l "$z" 2>/dev/null | grep -q '_Android_scatter.txt'; then
-      log "firmware: $(basename "$z")"
+      log "firmware: $(basename "$z")"; FWZIP=$z
       unzip -q -o "$z" -d "$V/fw"
       SCATTER=$(find "$V/fw" -name '*_Android_scatter.txt' | head -1)
       SRC=$(dirname "$SCATTER")
@@ -70,6 +70,14 @@ if [[ -n $DTBO && -f $SRC/$DTBO ]]; then
 else
   log "ATTENZIONE: il firmware non ha il dtbo, resta quello del tablet"
 fi
+# 5) bootloader (lk) di Android 9: lo zip controlla che sul tablet ci sia questo, perché il kernel
+#    Android 9 con il bootloader di Android 10 va in bootloop (serve prima SP Flash Tool, vedi README)
+LK=""
+for f in lk-verified.img lk.img; do [[ -f $SRC/$f ]] && { LK=$f; break; }; done
+[[ -n $LK ]] || die "il firmware non ha lk.img"
+FWNAME=$(basename "${FWZIP:-$SRC}" .zip | sed -n 's/.*_\(S[0-9]\{6\}\)_.*/\1/p')
+echo "$(stat -c %s "$SRC/$LK") $(sha256sum "$SRC/$LK" | cut -d' ' -f1) ${FWNAME:-firmware}" > "$OUT/lk-android9.txt"
+log "bootloader Android 9: $LK ($(cut -d' ' -f1 "$OUT/lk-android9.txt") byte)"
 cp "$V/partitions.txt" "$OUT/partitions-android9.txt"
 cp "$V/firmware.sha256" "$OUT/firmware-android9.sha256"
 log "pronto: $OUT/vendor.img"

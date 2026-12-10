@@ -2,7 +2,7 @@
 # Zip da installare con TWRP: boot, dtbo, vendor (Android 9), vbmeta senza verifica e il sistema (ubuntu.img,
 # scritto nella partizione system). SIZES dà le dimensioni allo script senza dipendere da "unzip -l".
 source /src/build/common.sh
-for f in boot.img ubuntu.img vendor.img; do [[ -f $OUT/$f ]] || die "manca $f: ./build.sh kernel|vendor|system"; done
+for f in boot.img ubuntu.img vendor.img lk-android9.txt; do [[ -f $OUT/$f ]] || die "manca $f: ./build.sh kernel|vendor|system"; done
 # lo unzip di TWRP e la FAT della scheda SD non reggono file da 4 GB o più
 SZ=$(stat -c %s "$OUT/ubuntu.img")
 (( SZ < 4294967296 - 1048576 )) || die "ubuntu.img è $((SZ/1048576)) MB: deve restare sotto i 4 GB (togli pacchetti da system/packages.txt)"
@@ -47,7 +47,8 @@ for f in $FILES; do ln -f "$OUT/$f" "$Z/$f" 2>/dev/null || cp --sparse=always "$
 NAME=horizon-os-tablet-$VERSION-X606X-twrp.zip
 rm -f "$OUT/$NAME"
 log "comprimo lo zip (qualche minuto)"
-(cd "$Z" && zip -q -6 -r "$OUT/$NAME" META-INF SHA256SUMS SIZES $FILES)
+cp "$OUT/lk-android9.txt" "$Z/LK_ANDROID9"
+(cd "$Z" && zip -q -6 -r "$OUT/$NAME" META-INF SHA256SUMS SIZES LK_ANDROID9 $FILES)
 (cd "$OUT" && sha256sum "$NAME" > "$NAME.sha256")
 rm -rf "$Z"
 log "pronto: $OUT/$NAME ($(du -h "$OUT/$NAME" | cut -f1))"
